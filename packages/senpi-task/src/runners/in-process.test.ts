@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { afterEach, describe, expect, test } from "bun:test"
 
 import { createReadToolDefinition, type CreateAgentSessionOptions, type ToolDefinition } from "@code-yeongyu/senpi"
@@ -273,6 +276,38 @@ describe("InProcessRunner", () => {
 
     expect(captured?.sessionManager?.isPersisted()).toBe(false)
     expect(captured?.resourceLoader?.getExtensions().extensions).toHaveLength(0)
+  })
+
+  test("#given child cwd and agentDir context #when the session is constructed #then the resource loader receives both scopes", async () => {
+    const rootDir = mkdtempSync(join(tmpdir(), "senpi-task-runner-context-"))
+    const agentDir = join(rootDir, "agent")
+    const cwd = join(rootDir, "project")
+    mkdirSync(agentDir, { recursive: true })
+    mkdirSync(cwd, { recursive: true })
+    writeFileSync(join(agentDir, "AGENTS.md"), "Global context")
+    writeFileSync(join(cwd, "AGENTS.md"), "Project context")
+
+    let captured: CreateAgentSessionOptions | undefined
+    const fake = createFakeSession()
+    const runner = new InProcessRunner({
+      createSession: async (options) => {
+        captured = options
+        return fake.session
+      },
+    })
+
+    try {
+      const handle = await runner.start(baseSpec({ cwd, agentDir }))
+      fake.resolvePrompt()
+      await handle.waitForIdle()
+
+      expect(captured?.resourceLoader?.getAgentsFiles().agentsFiles).toEqual([
+        { path: join(agentDir, "AGENTS.md"), content: "Global context" },
+        { path: join(cwd, "AGENTS.md"), content: "Project context" },
+      ])
+    } finally {
+      rmSync(rootDir, { recursive: true, force: true })
+    }
   })
 
   test("#given a completed child #when the runner finishes #then it never disposes and dispose stays idempotent", async () => {

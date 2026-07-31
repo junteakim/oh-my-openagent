@@ -13,9 +13,18 @@ import { createMinimalSenpiResourceLoader } from "../../senpi/minimal-resource-l
 // Therefore the child uses a minimal senpi-task-owned ResourceLoader that returns an EMPTY
 // extensions result and never touches extension discovery.
 //
-// v1 tradeoff: children run WITHOUT senpi builtin extensions (no compaction / goal / todo tools
-// inside children); the core read/bash/edit tools plus the injected customTools remain. Skills
-// and context per spec are still delivered through prompt injection.
-export function createChildResourceLoader(): ResourceLoader {
-  return createMinimalSenpiResourceLoader({ runtime: createExtensionRuntime() })
+// Children run WITHOUT senpi builtin extensions (no compaction / goal / todo tools inside children);
+// the core read/bash/edit tools plus injected customTools remain. Native project context is the one
+// resource family retained so in-process and RPC children receive the same cwd-scoped instructions.
+export type ChildResourceLoaderOptions = {
+  readonly cwd: string
+  readonly agentDir?: string
+}
+
+export function createChildResourceLoader(options: ChildResourceLoaderOptions): ResourceLoader {
+  return createMinimalSenpiResourceLoader({
+    runtime: createExtensionRuntime(),
+    cwd: options.cwd,
+    ...(options.agentDir !== undefined && { agentDir: options.agentDir }),
+  })
 }

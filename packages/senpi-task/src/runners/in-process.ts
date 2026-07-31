@@ -102,7 +102,10 @@ export class InProcessRunner {
     const options: CreateAgentSessionOptions = {
       cwd: spec.cwd,
       sessionManager: SessionManager.inMemory(spec.cwd),
-      resourceLoader: createChildResourceLoader(),
+      resourceLoader: createChildResourceLoader({
+        cwd: spec.cwd,
+        ...(spec.agentDir !== undefined && { agentDir: spec.agentDir }),
+      }),
       customTools,
       ...(spec.agentDir !== undefined && { agentDir: spec.agentDir }),
       ...(spec.authStorage !== undefined && { authStorage: spec.authStorage }),
